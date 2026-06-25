@@ -1,0 +1,2339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Controle de Pesagens - Padaria</title>
+
+    <!-- Bibliotecas para exportação -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js">
+    </script>
+
+    <style>
+        /* ===== RESET & BASE ===== */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --primary: #7B3F00;
+            --primary-light: #A0522D;
+            --primary-dark: #4A2600;
+            --secondary: #D2691E;
+            --accent: #F5DEB3;
+            --bg: #F8F2EC;
+            --card-bg: #FFFFFF;
+            --text: #2C1810;
+            --text-light: #5A3A2A;
+            --border: #E8D5C4;
+            --shadow: 0 2px 16px rgba(123, 63, 0, 0.10);
+            --radius: 16px;
+            --transition: 0.25s ease;
+            --font: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        html {
+            font-size: 16px;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 0;
+            margin: 0;
+            padding-bottom: calc(76px + var(--safe-bottom));
+            display: flex;
+            flex-direction: column;
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--accent);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--primary-light);
+            border-radius: 8px;
+        }
+
+        /* ===== HEADER ===== */
+        .app-header {
+            background: var(--primary);
+            color: #fff;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            min-height: 56px;
+        }
+
+        .app-header .logo {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+
+        .app-header .logo span {
+            font-weight: 300;
+            opacity: 0.8;
+        }
+
+        .app-header .logo .icon {
+            font-size: 1.5rem;
+        }
+
+        /* ===== MAIN CONTENT ===== */
+        .app-main {
+            flex: 1;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 14px 14px 24px;
+            width: 100%;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeUp 0.3s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ===== CARDS ===== */
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 16px;
+            margin-bottom: 14px;
+            border: 1px solid var(--border);
+            transition: var(--transition);
+        }
+
+        .card-title {
+            font-size: 1.0rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title .badge {
+            font-size: 0.7rem;
+            font-weight: 600;
+            background: var(--accent);
+            color: var(--primary-dark);
+            padding: 2px 12px;
+            border-radius: 20px;
+            margin-left: auto;
+        }
+
+        /* ===== FORM ELEMENTS ===== */
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.8rem;
+            color: var(--text-light);
+            margin-bottom: 4px;
+        }
+
+        .form-group label .required {
+            color: #c0392b;
+            margin-left: 2px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 1rem;
+            background: #fff;
+            transition: var(--transition);
+            color: var(--text);
+            font-family: var(--font);
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary-light);
+            box-shadow: 0 0 0 3px rgba(160, 82, 45, 0.12);
+        }
+
+        .form-control::placeholder {
+            color: #b8a090;
+        }
+
+        .form-control:disabled {
+            background: #f5f0ec;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        select.form-control {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235A3A2A' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 36px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .form-row-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        /* ===== CHECKBOX TARA 0 ===== */
+        .tara-zero-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 4px;
+            padding: 8px 12px;
+            background: #f5f0ec;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+
+        .tara-zero-wrapper input[type="checkbox"] {
+            width: 22px;
+            height: 22px;
+            accent-color: var(--primary);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .tara-zero-wrapper .label-text {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--text);
+            user-select: none;
+        }
+
+        .tara-zero-wrapper .hint {
+            font-size: 0.7rem;
+            color: var(--text-light);
+            opacity: 0.7;
+            margin-left: auto;
+        }
+
+        /* ===== BUTTONS ===== */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: var(--transition);
+            font-family: var(--font);
+            text-decoration: none;
+            width: 100%;
+            touch-action: manipulation;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: scale(0.98);
+        }
+        .btn-primary:active {
+            transform: scale(0.96);
+        }
+
+        .btn-secondary {
+            background: var(--secondary);
+            color: #fff;
+        }
+        .btn-secondary:hover {
+            background: #b85e1a;
+        }
+
+        .btn-success {
+            background: #2d7d46;
+            color: #fff;
+        }
+        .btn-success:hover {
+            background: #1f5f34;
+        }
+
+        .btn-danger {
+            background: #c0392b;
+            color: #fff;
+        }
+        .btn-danger:hover {
+            background: #a93226;
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+        .btn-outline:hover {
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            width: auto;
+        }
+
+        .btn-block {
+            width: 100%;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-group .btn {
+            flex: 1;
+            min-width: 70px;
+        }
+
+        /* ===== SEARCH / AUTOCOMPLETE ===== */
+        .search-wrapper {
+            position: relative;
+        }
+
+        .search-wrapper .form-control {
+            padding-right: 44px;
+        }
+
+        .search-wrapper .search-icon {
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #b8a090;
+            font-size: 1.2rem;
+            pointer-events: none;
+        }
+
+        .autocomplete-list {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #fff;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 50;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+            display: none;
+        }
+
+        .autocomplete-list.show {
+            display: block;
+        }
+
+        .autocomplete-item {
+            padding: 10px 14px;
+            cursor: pointer;
+            border-bottom: 1px solid #f5f0ec;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: var(--transition);
+        }
+
+        .autocomplete-item:hover {
+            background: var(--accent);
+        }
+
+        .autocomplete-item .code {
+            font-weight: 600;
+            color: var(--primary);
+            font-size: 0.8rem;
+            background: var(--accent);
+            padding: 2px 10px;
+            border-radius: 12px;
+        }
+
+        .autocomplete-item .name {
+            font-weight: 500;
+        }
+
+        .no-results {
+            padding: 14px;
+            text-align: center;
+            color: var(--text-light);
+            font-style: italic;
+        }
+
+        /* ===== PRODUCT SELECTED ===== */
+        .product-selected {
+            background: var(--accent);
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2px 12px;
+            margin-bottom: 12px;
+            border: 1px solid #dcc8b4;
+        }
+
+        .product-selected .label {
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: var(--text-light);
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .product-selected .value {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--primary-dark);
+        }
+
+        /* ===== WEIGHING RESULT ===== */
+        .weighing-result {
+            background: #eaf5ea;
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2px 12px;
+            border: 1px solid #bcd9bc;
+            margin-top: 4px;
+        }
+
+        .weighing-result .label {
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: #1f4a1f;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .weighing-result .value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #1a4a1a;
+        }
+
+        .weighing-result .value .currency {
+            font-weight: 400;
+            font-size: 0.85rem;
+            color: #2d5a2d;
+        }
+
+        /* ===== TABLES ===== */
+        .table-responsive {
+            overflow-x: auto;
+            margin: 0 -4px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+
+        table thead th {
+            background: var(--primary);
+            color: #fff;
+            padding: 8px 8px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+        }
+
+        table tbody td {
+            padding: 8px 8px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        table tbody tr:hover {
+            background: #fdf8f2;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+        .text-muted {
+            color: var(--text-light);
+            font-size: 0.75rem;
+        }
+        .fw-bold {
+            font-weight: 700;
+        }
+
+        /* ===== BADGES ===== */
+        .tipo-badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .tipo-badge.producao {
+            background: #d4edda;
+            color: #155724;
+        }
+        .tipo-badge.sobra {
+            background: #fff3cd;
+            color: #856404;
+        }
+        .tipo-badge.perda {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        /* ===== DASHBOARD STATS ===== */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 12px 10px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            text-align: center;
+        }
+
+        .stat-card .stat-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+        }
+
+        .stat-card .stat-label {
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: var(--text-light);
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            margin-top: 2px;
+        }
+
+        .stat-card .stat-sub {
+            font-size: 0.7rem;
+            color: var(--text-light);
+            margin-top: 2px;
+        }
+
+        .stat-card.producao .stat-value {
+            color: #1a7a3a;
+        }
+        .stat-card.sobra .stat-value {
+            color: #b8860b;
+        }
+        .stat-card.perda .stat-value {
+            color: #b33c2a;
+        }
+        .stat-card.total {
+            background: var(--primary);
+            color: #fff;
+        }
+        .stat-card.total .stat-value {
+            color: #fff;
+        }
+        .stat-card.total .stat-label {
+            color: rgba(255, 255, 255, 0.85);
+        }
+
+        /* ===== PRODUCT REPORT SECTION (mobile) ===== */
+        .product-report-section {
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px;
+            margin-bottom: 14px;
+            background: var(--card-bg);
+        }
+
+        .product-report-section .pr-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px;
+            border-bottom: 2px solid var(--accent);
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+        }
+
+        .product-report-section .pr-header h3 {
+            font-size: 0.95rem;
+            color: var(--primary-dark);
+        }
+
+        .product-report-section .pr-header .pr-code {
+            font-size: 0.65rem;
+            color: var(--text-light);
+            background: var(--accent);
+            padding: 2px 10px;
+            border-radius: 20px;
+        }
+
+        .pr-summary {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .pr-summary-item {
+            background: #f9f5f0;
+            padding: 6px 8px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .pr-summary-item .pr-val {
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--primary-dark);
+        }
+        .pr-summary-item .pr-lbl {
+            font-size: 0.55rem;
+            font-weight: 600;
+            color: var(--text-light);
+            text-transform: uppercase;
+            letter-spacing: 0.2px;
+        }
+
+        .pr-detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            font-size: 0.8rem;
+            border-bottom: 1px dashed var(--border);
+        }
+
+        .pr-detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .pr-detail-row .pr-dlabel {
+            color: var(--text-light);
+        }
+        .pr-detail-row .pr-dvalue {
+            font-weight: 600;
+        }
+
+        /* ===== FILTER BAR ===== */
+        .filter-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .filter-bar .form-group {
+            margin-bottom: 0;
+        }
+
+        /* ===== MODAL ===== */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            padding: 20px;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal-box {
+            background: #fff;
+            border-radius: var(--radius);
+            max-width: 460px;
+            width: 100%;
+            padding: 20px 18px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+            animation: modalIn 0.3s ease;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        @keyframes modalIn {
+            from {
+                opacity: 0;
+                transform: scale(0.94) translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .modal-box .modal-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .modal-box .modal-close {
+            margin-left: auto;
+            background: none;
+            border: none;
+            font-size: 1.6rem;
+            cursor: pointer;
+            color: var(--text-light);
+            padding: 0 4px;
+            line-height: 1;
+        }
+
+        /* ===== TOAST ===== */
+        .toast-container {
+            position: fixed;
+            bottom: calc(84px + var(--safe-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 300;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-width: 400px;
+            width: 90%;
+            pointer-events: none;
+        }
+
+        .toast {
+            background: var(--primary-dark);
+            color: #fff;
+            padding: 10px 16px;
+            border-radius: 12px;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+            animation: toastIn 0.4s ease;
+            font-weight: 500;
+            text-align: center;
+            pointer-events: auto;
+            font-size: 0.85rem;
+        }
+
+        .toast.success {
+            background: #1a7a3a;
+        }
+        .toast.error {
+            background: #b33c2a;
+        }
+        .toast.warning {
+            background: #b8860b;
+        }
+
+        @keyframes toastIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px) scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        /* ===== EMPTY STATE ===== */
+        .empty-state {
+            text-align: center;
+            padding: 24px 12px;
+            color: var(--text-light);
+        }
+
+        .empty-state .icon {
+            font-size: 2.2rem;
+            margin-bottom: 6px;
+            opacity: 0.5;
+        }
+
+        /* ===== BOTTOM NAVIGATION ===== */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--card-bg);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 4px 0 calc(4px + var(--safe-bottom));
+            box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+            z-index: 99;
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.96);
+            height: 64px;
+        }
+
+        .bottom-nav .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            background: transparent;
+            border: none;
+            font-size: 0.6rem;
+            font-weight: 600;
+            color: var(--text-light);
+            cursor: pointer;
+            padding: 2px 8px;
+            transition: var(--transition);
+            font-family: var(--font);
+            position: relative;
+            flex: 1;
+            text-align: center;
+            touch-action: manipulation;
+        }
+
+        .bottom-nav .nav-item .nav-icon {
+            font-size: 1.5rem;
+            line-height: 1;
+            transition: var(--transition);
+        }
+
+        .bottom-nav .nav-item .nav-label {
+            font-size: 0.55rem;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            opacity: 0.8;
+        }
+
+        .bottom-nav .nav-item.active {
+            color: var(--primary);
+        }
+
+        .bottom-nav .nav-item.active .nav-icon {
+            transform: scale(1.05);
+        }
+
+        .bottom-nav .nav-item.active::after {
+            content: '';
+            position: absolute;
+            top: -1px;
+            left: 30%;
+            right: 30%;
+            height: 3px;
+            background: var(--primary);
+            border-radius: 0 0 4px 4px;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 480px) {
+            .form-row {
+                grid-template-columns: 1fr;
+                gap: 6px;
+            }
+            .form-row-3 {
+                grid-template-columns: 1fr 1fr;
+            }
+            .product-selected {
+                grid-template-columns: 1fr 1fr;
+                gap: 2px 8px;
+                padding: 10px 12px;
+            }
+            .weighing-result {
+                grid-template-columns: 1fr 1fr;
+                padding: 10px 12px;
+            }
+            .filter-bar {
+                grid-template-columns: 1fr;
+            }
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .pr-summary {
+                grid-template-columns: 1fr 1fr;
+            }
+            .bottom-nav .nav-item .nav-icon {
+                font-size: 1.3rem;
+            }
+            .bottom-nav .nav-item .nav-label {
+                font-size: 0.5rem;
+            }
+        }
+
+        @media (max-width: 380px) {
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .pr-summary {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .mt-8 {
+            margin-top: 8px;
+        }
+        .mt-12 {
+            margin-top: 12px;
+        }
+        .mb-8 {
+            margin-bottom: 8px;
+        }
+        .flex-between {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+    <!-- ===== HEADER ===== -->
+    <header class="app-header">
+        <div class="logo">
+            <span class="icon">🥖</span>
+            Controle <span>| Padaria</span>
+        </div>
+        <span style="font-size:0.75rem; opacity:0.7;" id="headerRegistros">0 registros</span>
+    </header>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main class="app-main">
+
+        <!-- ========================================================= -->
+        <!-- TAB 1 – PESAGEM -->
+        <!-- ========================================================= -->
+        <section class="tab-content active" id="tabPesagem">
+            <div class="card">
+                <div class="card-title">🔍 Buscar Produto</div>
+                <div class="search-wrapper">
+                    <input type="text" id="searchInput" class="form-control" placeholder="Código ou nome..." autocomplete="off" />
+                    <span class="search-icon">🔎</span>
+                    <div class="autocomplete-list" id="autocompleteList"></div>
+                </div>
+            </div>
+
+            <!-- Produto Selecionado -->
+            <div class="card" id="produtoSelecionadoCard" style="display:none;">
+                <div class="card-title">📦 Produto</div>
+                <div class="product-selected" id="produtoSelecionadoInfo">
+                    <div><span class="label">Nome</span><div class="value" id="selNome">—</div></div>
+                    <div><span class="label">Código</span><div class="value" id="selCodigo">—</div></div>
+                    <div><span class="label">Tara (kg)</span><div class="value" id="selTara">—</div></div>
+                    <div><span class="label">Valor/Kg (R$)</span><div class="value" id="selValorKg">—</div></div>
+                </div>
+
+                <!-- Formulário -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Colaborador <span class="required">*</span></label>
+                        <input type="text" id="colaboradorInput" class="form-control" placeholder="Nome" />
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo <span class="required">*</span></label>
+                        <div class="tipo-selector" id="tipoSelector" style="display:flex; gap:4px; flex-wrap:wrap;">
+                            <button class="tipo-option active-producao" data-tipo="Producao" style="flex:1; padding:8px 4px; border:2px solid #ccc; border-radius:8px; background:#fff; font-weight:600; font-size:0.75rem; cursor:pointer; transition:0.2s; font-family:var(--font);">✅ Prod</button>
+                            <button class="tipo-option" data-tipo="Sobra" style="flex:1; padding:8px 4px; border:2px solid #ccc; border-radius:8px; background:#fff; font-weight:600; font-size:0.75rem; cursor:pointer; transition:0.2s; font-family:var(--font);">📦 Sobra</button>
+                            <button class="tipo-option" data-tipo="Perda" style="flex:1; padding:8px 4px; border:2px solid #ccc; border-radius:8px; background:#fff; font-weight:600; font-size:0.75rem; cursor:pointer; transition:0.2s; font-family:var(--font);">⚠️ Perda</button>
+                        </div>
+                        <input type="hidden" id="tipoSelecionado" value="Producao" />
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Tara (kg) <span class="text-muted">(automático)</span></label>
+                        <input type="text" id="taraInput" class="form-control" disabled value="0,000" />
+                    </div>
+                    <div class="form-group">
+                        <label>Peso Bruto (kg) <span class="required">*</span></label>
+                        <input type="number" id="pesoBrutoInput" class="form-control" placeholder="Ex: 1,500" step="0.001" min="0" />
+                    </div>
+                </div>
+
+                <!-- TARA ZERO CHECKBOX -->
+                <div class="tara-zero-wrapper">
+                    <input type="checkbox" id="taraZeroCheck" />
+                    <span class="label-text">🔘 Tara 0</span>
+                    <span class="hint">ignora tara cadastrada</span>
+                </div>
+
+                <div class="weighing-result" id="weighingResult">
+                    <div><span class="label">Peso Líquido (kg)</span><div class="value" id="resultLiquido">0,000</div></div>
+                    <div><span class="label">Valor Total (R$)</span><div class="value" id="resultTotal">R$ 0,00</div></div>
+                </div>
+
+                <button class="btn btn-success btn-block mt-8" id="btnRegistrarPesagem">
+                    ✅ Registrar Pesagem
+                </button>
+            </div>
+
+            <!-- Últimas pesagens -->
+            <div class="card">
+                <div class="card-title">🕐 Últimas <span class="badge" id="totalRegistrosBadge">0</span></div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Data/Hora</th>
+                                <th>Produto</th>
+                                <th>Tipo</th>
+                                <th>Peso</th>
+                                <th>Valor</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ultimasPesagensBody">
+                            <tr><td colspan="5" class="text-center text-muted">Nenhuma pesagem.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2 – RELATÓRIOS -->
+        <!-- ========================================================= -->
+        <section class="tab-content" id="tabRelatorios">
+            <div class="card">
+                <div class="card-title">🔎 Filtros</div>
+                <div class="filter-bar">
+                    <div class="form-group">
+                        <label>De</label>
+                        <input type="date" id="filtroDataInicio" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Até</label>
+                        <input type="date" id="filtroDataFim" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Produto</label>
+                        <select id="filtroProduto" class="form-control"><option value="">Todos</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Colaborador</label>
+                        <select id="filtroColaborador" class="form-control"><option value="">Todos</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo</label>
+                        <select id="filtroTipo" class="form-control"><option value="">Todos</option><option value="Producao">Produção</option><option value="Sobra">Sobra</option><option value="Perda">Perda</option></select>
+                    </div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-primary btn-sm" id="btnAplicarFiltros">📋 Aplicar</button>
+                    <button class="btn btn-outline btn-sm" id="btnLimparFiltros">🧹 Limpar</button>
+                    <button class="btn btn-secondary btn-sm" id="btnExportPDF">📄 PDF</button>
+                    <button class="btn btn-success btn-sm" id="btnExportXLSX">📊 XLSX</button>
+                    <button class="btn btn-outline btn-sm" id="btnExportPNG">🖼️ PNG</button>
+                </div>
+            </div>
+
+            <!-- Dashboard resumido -->
+            <div class="stats-grid" id="dashboardStats">
+                <div class="stat-card producao">
+                    <div class="stat-value" id="dashProdKg">0,0</div>
+                    <div class="stat-label">Produção (kg)</div>
+                    <div class="stat-sub" id="dashProdValor">R$ 0,00</div>
+                </div>
+                <div class="stat-card sobra">
+                    <div class="stat-value" id="dashSobraKg">0,0</div>
+                    <div class="stat-label">Sobras (kg)</div>
+                    <div class="stat-sub" id="dashSobraValor">R$ 0,00</div>
+                </div>
+                <div class="stat-card perda">
+                    <div class="stat-value" id="dashPerdaKg">0,0</div>
+                    <div class="stat-label">Perdas (kg)</div>
+                    <div class="stat-sub" id="dashPerdaValor">R$ 0,00</div>
+                </div>
+                <div class="stat-card total">
+                    <div class="stat-value" id="dashTotalRegistros">0</div>
+                    <div class="stat-label">Registros</div>
+                </div>
+            </div>
+
+            <!-- Relatório por Produto (modelo da imagem) -->
+            <div id="relatorioProdutosContainer"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3 – CONFIGURAÇÕES -->
+        <!-- ========================================================= -->
+        <section class="tab-content" id="tabConfiguracoes">
+            <div class="card">
+                <div class="flex-between">
+                    <div class="card-title" style="margin-bottom:0;">📋 Produtos</div>
+                    <button class="btn btn-primary btn-sm" id="btnAbrirModalProduto">➕ Novo</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="form-group" style="margin-bottom:12px;">
+                    <label>🔍 Buscar produto</label>
+                    <input type="text" id="buscaProdutoConfig" class="form-control" placeholder="Código ou nome..." />
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Produto</th>
+                                <th>Código</th>
+                                <th>Tara</th>
+                                <th>Valor/Kg</th>
+                                <th style="text-align:center;">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelaProdutosBody">
+                            <tr><td colspan="5" class="text-center text-muted">Carregando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-muted mt-8" id="totalProdutosInfo">0 produtos</div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===== BOTTOM NAVIGATION ===== -->
+    <nav class="bottom-nav" id="bottomNav">
+        <button class="nav-item active" data-tab="tabPesagem">
+            <span class="nav-icon">⚖️</span>
+            <span class="nav-label">Pesagem</span>
+        </button>
+        <button class="nav-item" data-tab="tabRelatorios">
+            <span class="nav-icon">📊</span>
+            <span class="nav-label">Relatórios</span>
+        </button>
+        <button class="nav-item" data-tab="tabConfiguracoes">
+            <span class="nav-icon">⚙️</span>
+            <span class="nav-label">Config.</span>
+        </button>
+    </nav>
+
+    <!-- ===== MODAL ===== -->
+    <div class="modal-overlay" id="modalProduto">
+        <div class="modal-box">
+            <div class="modal-title">
+                <span id="modalProdutoTitle">➕ Cadastrar Produto</span>
+                <button class="modal-close" id="modalCloseBtn">&times;</button>
+            </div>
+            <form id="formProduto" novalidate>
+                <input type="hidden" id="produtoEditId" value="" />
+                <div class="form-group">
+                    <label>Nome <span class="required">*</span></label>
+                    <input type="text" id="prodNome" class="form-control" placeholder="Ex: PÃO FRANCÊS" required />
+                </div>
+                <div class="form-group">
+                    <label>Código <span class="required">*</span></label>
+                    <input type="number" id="prodCodigo" class="form-control" placeholder="Ex: 4251" required step="1" min="0" />
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Tara (kg) <span class="required">*</span></label>
+                        <input type="number" id="prodTara" class="form-control" placeholder="0,500" step="0.001" min="0" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Valor/Kg (R$) <span class="required">*</span></label>
+                        <input type="number" id="prodValorKg" class="form-control" placeholder="12,00" step="0.01" min="0" required />
+                    </div>
+                </div>
+                <div class="btn-group mt-8">
+                    <button type="submit" class="btn btn-primary">💾 Salvar</button>
+                    <button type="button" class="btn btn-outline" id="btnCancelarModal">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== TOAST ===== -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- ============================================================= -->
+    <!-- ===== JAVASCRIPT ===== -->
+    <!-- ============================================================= -->
+    <script>
+        (function() {
+            'use strict';
+
+            // =============================================================
+            // 1. DADOS INICIAIS (baseProdutos)
+            // =============================================================
+            const PRODUTOS_INICIAIS = [
+                { "CÓDIGO": 1096, "PRODUTO": "BEIJINHO" },
+                { "CÓDIGO": 17834, "PRODUTO": "BISCOITO CACETINHO" },
+                { "CÓDIGO": 5913, "PRODUTO": "BISCOITO CHAMPAGNE" },
+                { "CÓDIGO": 3056, "PRODUTO": "BOLACHA CAMELO" },
+                { "CÓDIGO": 7481, "PRODUTO": "BOLACHA DE COCO" },
+                { "CÓDIGO": 7207, "PRODUTO": "BOLACHA MIMOSA" },
+                { "CÓDIGO": 2566, "PRODUTO": "BOLACHA REG INTEGRAL" },
+                { "CÓDIGO": 7214, "PRODUTO": "BOLACHA REGALIA" },
+                { "CÓDIGO": 7153, "PRODUTO": "BOLACHA ROSQUINHA" },
+                { "CÓDIGO": 9300, "PRODUTO": "BOLINHO DE BACALHAU" },
+                { "CÓDIGO": 7788, "PRODUTO": "BOLINHO DE CAMARÃO" },
+                { "CÓDIGO": 9324, "PRODUTO": "BOLINHO DE CHARQUE" },
+                { "CÓDIGO": 7788, "PRODUTO": "BOLINHO DE GOMA" },
+                { "CÓDIGO": 4724, "PRODUTO": "BOLINHO DE PIZZA" },
+                { "CÓDIGO": 9331, "PRODUTO": "BOLINHO DE QUEIJO" },
+                { "CÓDIGO": 17874, "PRODUTO": "BOLO AIPIM KG" },
+                { "CÓDIGO": 73309, "PRODUTO": "BOLO BACIA C/1 UN" },
+                { "CÓDIGO": 73305, "PRODUTO": "BOLO BACIA C/4 UN" },
+                { "CÓDIGO": 17870, "PRODUTO": "BOLO CAÇAROLA C/QUEIJO" },
+                { "CÓDIGO": 1427, "PRODUTO": "BOLO CENOURA" },
+                { "CÓDIGO": 17320, "PRODUTO": "BOLO CENOURA SIMPLES" },
+                { "CÓDIGO": 17295, "PRODUTO": "BOLO CHOC CREMOSO" },
+                { "CÓDIGO": 6927, "PRODUTO": "BOLO COM LARANJA" },
+                { "CÓDIGO": 1001, "PRODUTO": "BOLO COM PASSAS" },
+                { "CÓDIGO": 9751, "PRODUTO": "BOLO DE ABACAXI" },
+                { "CÓDIGO": 7085, "PRODUTO": "BOLO DE AMENDOIM" },
+                { "CÓDIGO": 9492, "PRODUTO": "BOLO DE BANANA" },
+                { "CÓDIGO": 7450, "PRODUTO": "BOLO DE CHOCOLATE" },
+                { "CÓDIGO": 7016, "PRODUTO": "BOLO DE COCADA" },
+                { "CÓDIGO": 3674, "PRODUTO": "BOLO DE FRUTAS VERMELHAS" },
+                { "CÓDIGO": 6293, "PRODUTO": "BOLO DE MACAXEIRA" },
+                { "CÓDIGO": 6347, "PRODUTO": "BOLO DE MASSA PUBA" },
+                { "CÓDIGO": 6361, "PRODUTO": "BOLO DE MILHO" },
+                { "CÓDIGO": 6198, "PRODUTO": "BOLO FORMIGUEIRO" },
+                { "CÓDIGO": 6149, "PRODUTO": "BOLO GOIABADA" },
+                { "CÓDIGO": 2300, "PRODUTO": "BOLO INDIANO" },
+                { "CÓDIGO": 6217, "PRODUTO": "BOLO INGLES" },
+                { "CÓDIGO": 6316, "PRODUTO": "BOLO MAIZENA" },
+                { "CÓDIGO": 6088, "PRODUTO": "BOLO MASSA PUBA" },
+                { "CÓDIGO": 7177, "PRODUTO": "BOLO MESCLADO" },
+                { "CÓDIGO": 7108, "PRODUTO": "BOLO PÉ DE MOLEQUE PAÇOCA" },
+                { "CÓDIGO": 3063, "PRODUTO": "BRASILEIRA" },
+                { "CÓDIGO": 1070, "PRODUTO": "BRIGADEIRO" },
+                { "CÓDIGO": 4121, "PRODUTO": "BRIOCHE COM CÔCO" },
+                { "CÓDIGO": 6095, "PRODUTO": "BRIOCHE COM CREME" },
+                { "CÓDIGO": 4145, "PRODUTO": "BRIOCHE COM FRUTAS" },
+                { "CÓDIGO": 6095, "PRODUTO": "BRIOCHE CREME CHOC" },
+                { "CÓDIGO": 6514, "PRODUTO": "BROA DA CASA" },
+                { "CÓDIGO": 6514, "PRODUTO": "BROA DA CASA" },
+                { "CÓDIGO": 8174, "PRODUTO": "CAROLINA" },
+                { "CÓDIGO": 9851, "PRODUTO": "COXINHA CATUPIRY" },
+                { "CÓDIGO": 5227, "PRODUTO": "COXINHA DE CARNE" },
+                { "CÓDIGO": 9837, "PRODUTO": "COXINHA DE FRANGO" },
+                { "CÓDIGO": 953, "PRODUTO": "CROISSANT SABORES" },
+                { "CÓDIGO": 1695, "PRODUTO": "DELICIA DE ABACAXI" },
+                { "CÓDIGO": 6000, "PRODUTO": "DIPLOMATA" },
+                { "CÓDIGO": 1020, "PRODUTO": "DOCE MARIA MOLE" },
+                { "CÓDIGO": 3410, "PRODUTO": "DOCINHO" },
+                { "CÓDIGO": 998949, "PRODUTO": "EMPADA" },
+                { "CÓDIGO": 8419, "PRODUTO": "ENROLADINHO" },
+                { "CÓDIGO": 6613, "PRODUTO": "FARINHA DE ROSCA" },
+                { "CÓDIGO": 1823, "PRODUTO": "FOCACCIA" },
+                { "CÓDIGO": 9913, "PRODUTO": "FOLHADO DE FRANGO" },
+                { "CÓDIGO": 6965, "PRODUTO": "GALETO" },
+                { "CÓDIGO": 596, "PRODUTO": "KIELZ" },
+                { "CÓDIGO": 6615, "PRODUTO": "MINI COXINHA" },
+                { "CÓDIGO": 953, "PRODUTO": "MINI CROISSANT" },
+                { "CÓDIGO": 1631, "PRODUTO": "MOUSSE DE CHOCOLATE" },
+                { "CÓDIGO": 1488, "PRODUTO": "MOUSSE DE MARACUJA" },
+                { "CÓDIGO": 3346, "PRODUTO": "MOUSSE DE MORANGO" },
+                { "CÓDIGO": 4144, "PRODUTO": "PAINETTOME CINCO LATE" },
+                { "CÓDIGO": 6873, "PRODUTO": "PÃO BAGUETE" },
+                { "CÓDIGO": 9690, "PRODUTO": "PÃO BATATA" },
+                { "CÓDIGO": 7078, "PRODUTO": "PÃO BOLACHÃO" },
+                { "CÓDIGO": 17864, "PRODUTO": "PÃO BRIOCHE" },
+                { "CÓDIGO": 20139, "PRODUTO": "PÃO DE ALHO" },
+                { "CÓDIGO": 7030, "PRODUTO": "PÃO DE FORMA" },
+                { "CÓDIGO": 21933, "PRODUTO": "PÃO DE LEITE" },
+                { "CÓDIGO": 34083, "PRODUTO": "PÃO DE MILHO COQU" },
+                { "CÓDIGO": 7115, "PRODUTO": "PÃO DE QUEIJO" },
+                { "CÓDIGO": 7496, "PRODUTO": "PÃO DELICIA" },
+                { "CÓDIGO": 949, "PRODUTO": "PÃO DOCE" },
+                { "CÓDIGO": 4251, "PRODUTO": "PÃO FRANCÊS" },
+                { "CÓDIGO": 3822, "PRODUTO": "PÃO HAMBÚRGUER" },
+                { "CÓDIGO": 3073, "PRODUTO": "PÃO HAMBÚRGUER GERGELIM" },
+                { "CÓDIGO": 3957, "PRODUTO": "PÃO HOT DOG RECHEADO" },
+                { "CÓDIGO": 7092, "PRODUTO": "PÃO INTEGRAL" },
+                { "CÓDIGO": 6835, "PRODUTO": "PÃO ITALIANO" },
+                { "CÓDIGO": 6316, "PRODUTO": "PÃO MANTEIGA" },
+                { "CÓDIGO": 21931, "PRODUTO": "PÃO PORTUGUÊS" },
+                { "CÓDIGO": 7122, "PRODUTO": "PÃO RECIFE" },
+                { "CÓDIGO": 9317, "PRODUTO": "PÃO SALADA RUSSA" },
+                { "CÓDIGO": 1984, "PRODUTO": "PASTEL DE PORNAS" },
+                { "CÓDIGO": 9713, "PRODUTO": "PETIT-FOUR DE COMBA" },
+                { "CÓDIGO": 4985, "PRODUTO": "PIZZA SABORES" },
+                { "CÓDIGO": 7061, "PRODUTO": "PUDIM" },
+                { "CÓDIGO": 9157, "PRODUTO": "ROCAMBOLE" },
+                { "CÓDIGO": 6989, "PRODUTO": "SALGADINHO DE QUEIJO" },
+                { "CÓDIGO": 1023, "PRODUTO": "SANDUICHE NATURAL" },
+                { "CÓDIGO": 408, "PRODUTO": "SOBREMESA" },
+                { "CÓDIGO": 7893, "PRODUTO": "SUSPINO" },
+                { "CÓDIGO": 8648, "PRODUTO": "TORRADA DE BOLO" },
+                { "CÓDIGO": 6781, "PRODUTO": "TORRADA SIMPLES" },
+                { "CÓDIGO": 1441, "PRODUTO": "TORTA DE ABACAXI" },
+                { "CÓDIGO": 7160, "PRODUTO": "TORTA DE BANANA" },
+                { "CÓDIGO": 7054, "PRODUTO": "TORTA DE CHOCOLATE" },
+                { "CÓDIGO": 1821, "PRODUTO": "TORTA DE MARACUJA" },
+                { "CÓDIGO": 6491, "PRODUTO": "TORTA DE MORANGO" },
+                { "CÓDIGO": 1907, "PRODUTO": "TORTA DOCE DE LEITE" },
+                { "CÓDIGO": 1785, "PRODUTO": "TORTA HOLANDESA" },
+                { "CÓDIGO": 6422, "PRODUTO": "TORTA LEITE CONDENS" },
+                { "CÓDIGO": 1549, "PRODUTO": "TORTA MOUSSE DE LIMAO" },
+                { "CÓDIGO": 69231, "PRODUTO": "TORTA SABORES" },
+                { "CÓDIGO": 5104, "PRODUTO": "TORTA SALGADA" },
+                { "CÓDIGO": 8485, "PRODUTO": "TORTILETE" },
+                { "CÓDIGO": 34096, "PRODUTO": "TORTILLE" }
+            ];
+
+            // =============================================================
+            // 2. CHAVES DO STORAGE
+            // =============================================================
+            const STORAGE_KEYS = {
+                PRODUCTS: 'bakery_products',
+                WEIGHINGS: 'bakery_weighings',
+            };
+
+            // =============================================================
+            // 3. ESTADO GLOBAL
+            // =============================================================
+            let state = {
+                products: [],
+                weighings: [],
+                selectedProductId: null,
+                currentTipo: 'Producao',
+                editingProductId: null,
+            };
+
+            // =============================================================
+            // 4. HELPERS
+            // =============================================================
+            function generateId() {
+                return Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+            }
+
+            function formatDate(d) {
+                if (!d) return '—';
+                const dt = typeof d === 'string' ? new Date(d) : d;
+                return dt.toLocaleDateString('pt-BR') + ' ' + dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            }
+
+            function formatDateShort(d) {
+                if (!d) return '—';
+                const dt = typeof d === 'string' ? new Date(d) : d;
+                return dt.toLocaleDateString('pt-BR');
+            }
+
+            function formatNumber(v, decimals = 3) {
+                return Number(v).toFixed(decimals).replace('.', ',');
+            }
+
+            function formatCurrency(v) {
+                return 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+            }
+
+            function parseNumber(str) {
+                if (!str) return 0;
+                return parseFloat(String(str).replace(',', '.')) || 0;
+            }
+
+            function getToday() {
+                return new Date().toISOString().slice(0, 10);
+            }
+
+            function getNowISO() {
+                return new Date().toISOString();
+            }
+
+            function debounce(fn, ms = 300) {
+                let timer;
+                return function(...args) {
+                    clearTimeout(timer);
+                    timer = setTimeout(() => fn.apply(this, args), ms);
+                };
+            }
+
+            // =============================================================
+            // 5. STORAGE
+            // =============================================================
+            function loadFromStorage() {
+                try {
+                    const p = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
+                    const w = localStorage.getItem(STORAGE_KEYS.WEIGHINGS);
+                    state.products = p ? JSON.parse(p) : [];
+                    state.weighings = w ? JSON.parse(w) : [];
+                } catch (e) {
+                    console.warn('Erro ao carregar dados:', e);
+                    state.products = [];
+                    state.weighings = [];
+                }
+
+                if (state.products.length === 0) {
+                    state.products = PRODUTOS_INICIAIS.map((p, idx) => ({
+                        id: 'prod_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
+                        nome: p.PRODUTO.trim(),
+                        codigo: Number(p['CÓDIGO']),
+                        tara: 0,
+                        valorKg: 0,
+                        createdAt: getNowISO(),
+                    }));
+                    saveProducts();
+                }
+            }
+
+            function saveProducts() {
+                localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(state.products));
+            }
+
+            function saveWeighings() {
+                localStorage.setItem(STORAGE_KEYS.WEIGHINGS, JSON.stringify(state.weighings));
+            }
+
+            // =============================================================
+            // 6. CRUD PRODUTOS
+            // =============================================================
+            function getProduct(id) {
+                return state.products.find(p => p.id === id);
+            }
+
+            function addProduct(nome, codigo, tara, valorKg) {
+                const prod = {
+                    id: generateId(),
+                    nome: nome.trim().toUpperCase(),
+                    codigo: Number(codigo),
+                    tara: Number(tara) || 0,
+                    valorKg: Number(valorKg) || 0,
+                    createdAt: getNowISO(),
+                };
+                state.products.push(prod);
+                saveProducts();
+                return prod;
+            }
+
+            function updateProduct(id, nome, codigo, tara, valorKg) {
+                const idx = state.products.findIndex(p => p.id === id);
+                if (idx === -1) return null;
+                state.products[idx] = {
+                    ...state.products[idx],
+                    nome: nome.trim().toUpperCase(),
+                    codigo: Number(codigo),
+                    tara: Number(tara) || 0,
+                    valorKg: Number(valorKg) || 0,
+                };
+                saveProducts();
+                return state.products[idx];
+            }
+
+            function deleteProduct(id) {
+                const idx = state.products.findIndex(p => p.id === id);
+                if (idx === -1) return false;
+                state.products.splice(idx, 1);
+                saveProducts();
+                return true;
+            }
+
+            // =============================================================
+            // 7. CRUD PESAGENS
+            // =============================================================
+            function addWeighing(productId, colaborador, tipo, tara, pesoBruto, pesoLiquido, valorKg, valorTotal) {
+                const prod = getProduct(productId);
+                if (!prod) return null;
+                const record = {
+                    id: generateId(),
+                    productId: productId,
+                    productCode: prod.codigo,
+                    productName: prod.nome,
+                    colaborador: colaborador.trim(),
+                    tipo: tipo,
+                    tara: Number(tara) || 0,
+                    pesoBruto: Number(pesoBruto) || 0,
+                    pesoLiquido: Number(pesoLiquido) || 0,
+                    valorKg: Number(valorKg) || 0,
+                    valorTotal: Number(valorTotal) || 0,
+                    dataHora: getNowISO(),
+                };
+                state.weighings.push(record);
+                saveWeighings();
+                return record;
+            }
+
+            function getWeighings(filters = {}) {
+                let list = [...state.weighings];
+                if (filters.productId) {
+                    list = list.filter(w => w.productId === filters.productId);
+                }
+                if (filters.tipo) {
+                    list = list.filter(w => w.tipo === filters.tipo);
+                }
+                if (filters.colaborador) {
+                    list = list.filter(w => w.colaborador.toLowerCase().includes(filters.colaborador.toLowerCase()));
+                }
+                if (filters.dataInicio) {
+                    const d = new Date(filters.dataInicio);
+                    d.setHours(0, 0, 0, 0);
+                    list = list.filter(w => new Date(w.dataHora) >= d);
+                }
+                if (filters.dataFim) {
+                    const d = new Date(filters.dataFim);
+                    d.setHours(23, 59, 59, 999);
+                    list = list.filter(w => new Date(w.dataHora) <= d);
+                }
+                return list;
+            }
+
+            // =============================================================
+            // 8. RENDER: PESAGEM
+            // =============================================================
+            function renderUltimasPesagens() {
+                const tbody = document.getElementById('ultimasPesagensBody');
+                const sorted = [...state.weighings].sort((a, b) => new Date(b.dataHora) - new Date(a.dataHora));
+                const recentes = sorted.slice(0, 15);
+
+                if (recentes.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Nenhuma pesagem.</td></tr>';
+                } else {
+                    tbody.innerHTML = recentes.map(w => `
+                        <tr>
+                            <td style="font-size:0.7rem;">${formatDate(w.dataHora)}</td>
+                            <td><strong>${w.productName}</strong><br><span style="font-size:0.6rem;color:var(--text-light);">#${w.productCode}</span></td>
+                            <td><span class="tipo-badge ${w.tipo.toLowerCase()}">${w.tipo}</span></td>
+                            <td>${formatNumber(w.pesoLiquido, 3)}</td>
+                            <td>${formatCurrency(w.valorTotal)}</td>
+                        </tr>
+                    `).join('');
+                }
+
+                const total = state.weighings.length;
+                document.getElementById('totalRegistrosBadge').textContent = total;
+                document.getElementById('headerRegistros').textContent = total + ' registros';
+            }
+
+            // =============================================================
+            // 9. RENDER: RELATÓRIOS (modelo da imagem)
+            // =============================================================
+            function renderRelatorios(filters = {}) {
+                const data = getWeighings(filters);
+
+                // Dashboard
+                let prodKg = 0,
+                    prodValor = 0,
+                    sobraKg = 0,
+                    sobraValor = 0,
+                    perdaKg = 0,
+                    perdaValor = 0;
+
+                data.forEach(w => {
+                    if (w.tipo === 'Producao') {
+                        prodKg += w.pesoLiquido;
+                        prodValor += w.valorTotal;
+                    } else if (w.tipo === 'Sobra') {
+                        sobraKg += w.pesoLiquido;
+                        sobraValor += w.valorTotal;
+                    } else if (w.tipo === 'Perda') {
+                        perdaKg += w.pesoLiquido;
+                        perdaValor += w.valorTotal;
+                    }
+                });
+
+                document.getElementById('dashProdKg').textContent = formatNumber(prodKg, 1);
+                document.getElementById('dashProdValor').textContent = formatCurrency(prodValor);
+                document.getElementById('dashSobraKg').textContent = formatNumber(sobraKg, 1);
+                document.getElementById('dashSobraValor').textContent = formatCurrency(sobraValor);
+                document.getElementById('dashPerdaKg').textContent = formatNumber(perdaKg, 1);
+                document.getElementById('dashPerdaValor').textContent = formatCurrency(perdaValor);
+                document.getElementById('dashTotalRegistros').textContent = data.length;
+
+                // Relatório por produto (modelo da imagem)
+                const container = document.getElementById('relatorioProdutosContainer');
+                const productIds = [...new Set(data.map(w => w.productId))];
+
+                if (productIds.length === 0) {
+                    container.innerHTML = `
+                        <div class="card">
+                            <div class="empty-state">
+                                <div class="icon">📭</div>
+                                <p>Nenhum registro para os filtros.</p>
+                            </div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // Cabeçalho do relatório
+                let html = `
+                    <div class="card" style="background:var(--accent); border-color:var(--primary-light);">
+                        <div style="font-size:0.75rem; color:var(--text-light);">
+                            <strong>PERÍODO:</strong> ${filters.dataInicio ? formatDateShort(filters.dataInicio) : '—'} até ${filters.dataFim ? formatDateShort(filters.dataFim) : '—'}
+                            <br>
+                            <strong>GERADO EM:</strong> ${formatDate(getNowISO())}
+                        </div>
+                    </div>
+                `;
+
+                // Resumo geral
+                const totalPrejuizo = sobraValor + perdaValor;
+                html += `
+                    <div class="card">
+                        <div style="font-size:0.85rem; font-weight:700; color:var(--primary-dark); margin-bottom:8px;">📊 RESULTADO GERAL DO PERÍODO</div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:0.8rem;">
+                            <div><strong>Total Produção:</strong> ${formatNumber(prodKg, 3)} kg</div>
+                            <div><strong>Valor Total:</strong> ${formatCurrency(prodValor)}</div>
+                            <div><strong>Total Sobras:</strong> ${formatNumber(sobraKg, 3)} kg</div>
+                            <div><strong>Total Perdas:</strong> ${formatNumber(perdaKg, 3)} kg</div>
+                            <div><strong>Prejuízo Total:</strong> ${formatCurrency(totalPrejuizo)}</div>
+                            <div><strong>Produtos Analisados:</strong> ${productIds.length}</div>
+                        </div>
+                    </div>
+                `;
+
+                // Por produto
+                productIds.forEach(pid => {
+                    const prod = getProduct(pid);
+                    if (!prod) return;
+                    const registros = data.filter(w => w.productId === pid);
+
+                    let pProdKg = 0,
+                        pProdValor = 0,
+                        pSobraKg = 0,
+                        pSobraValor = 0,
+                        pPerdaKg = 0,
+                        pPerdaValor = 0;
+
+                    registros.forEach(w => {
+                        if (w.tipo === 'Producao') {
+                            pProdKg += w.pesoLiquido;
+                            pProdValor += w.valorTotal;
+                        } else if (w.tipo === 'Sobra') {
+                            pSobraKg += w.pesoLiquido;
+                            pSobraValor += w.valorTotal;
+                        } else if (w.tipo === 'Perda') {
+                            pPerdaKg += w.pesoLiquido;
+                            pPerdaValor += w.valorTotal;
+                        }
+                    });
+
+                    const prejuizoProd = pSobraValor + pPerdaValor;
+
+                    html += `
+                        <div class="product-report-section">
+                            <div class="pr-header">
+                                <h3>${prod.nome}</h3>
+                                <span class="pr-code">Código: ${prod.codigo}</span>
+                            </div>
+                            <div style="font-weight:600; font-size:0.85rem; margin-bottom:6px;">RESUMO DO PRODUTO</div>
+                            <div class="pr-summary">
+                                <div class="pr-summary-item">
+                                    <div class="pr-val">${formatNumber(pProdKg, 3)} kg</div>
+                                    <div class="pr-lbl">Produção Normal</div>
+                                </div>
+                                <div class="pr-summary-item">
+                                    <div class="pr-val">${formatCurrency(pProdValor)}</div>
+                                    <div class="pr-lbl">Valor Total</div>
+                                </div>
+                                <div class="pr-summary-item">
+                                    <div class="pr-val">${formatNumber(pSobraKg, 3)} kg</div>
+                                    <div class="pr-lbl">Sobras Transformadas</div>
+                                </div>
+                                <div class="pr-summary-item">
+                                    <div class="pr-val">${formatCurrency(pSobraValor)}</div>
+                                    <div class="pr-lbl">Prejuízo Sobras</div>
+                                </div>
+                                <div class="pr-summary-item">
+                                    <div class="pr-val">${formatNumber(pPerdaKg, 3)} kg</div>
+                                    <div class="pr-lbl">Perdas/Descartes</div>
+                                </div>
+                                <div class="pr-summary-item">
+                                    <div class="pr-val">${formatCurrency(pPerdaValor)}</div>
+                                    <div class="pr-lbl">Prejuízo Perdas</div>
+                                </div>
+                            </div>
+                            <div style="font-size:0.8rem; text-align:right; color:var(--text-light);">
+                                <strong>Prejuízo Total:</strong> ${formatCurrency(prejuizoProd)}
+                            </div>
+                            <!-- Histórico (opcional, mas útil) -->
+                            <div style="margin-top:8px; border-top:1px solid var(--border); padding-top:8px;">
+                                <div style="font-size:0.7rem; font-weight:600; color:var(--text-light); margin-bottom:4px;">📋 Histórico</div>
+                                <div class="table-responsive">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Data</th>
+                                                <th>Colab.</th>
+                                                <th>Tipo</th>
+                                                <th>Peso</th>
+                                                <th>Valor</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${registros.sort((a,b) => new Date(b.dataHora) - new Date(a.dataHora)).slice(0,5).map(w => `
+                                                <tr>
+                                                    <td style="font-size:0.65rem;">${formatDate(w.dataHora)}</td>
+                                                    <td style="font-size:0.7rem;">${w.colaborador}</td>
+                                                    <td><span class="tipo-badge ${w.tipo.toLowerCase()}">${w.tipo}</span></td>
+                                                    <td>${formatNumber(w.pesoLiquido, 3)}</td>
+                                                    <td>${formatCurrency(w.valorTotal)}</td>
+                                                </tr>
+                                            `).join('')}
+                                            ${registros.length > 5 ? `<tr><td colspan="5" class="text-center text-muted">+ ${registros.length - 5} registros</td></tr>` : ''}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = html;
+            }
+
+            // =============================================================
+            // 10. RENDER: CONFIGURAÇÕES
+            // =============================================================
+            function renderProdutos(filtro = '') {
+                const tbody = document.getElementById('tabelaProdutosBody');
+                let lista = state.products;
+                if (filtro.trim()) {
+                    const q = filtro.trim().toLowerCase();
+                    lista = lista.filter(p =>
+                        p.nome.toLowerCase().includes(q) ||
+                        String(p.codigo).includes(q)
+                    );
+                }
+                if (lista.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Nenhum produto.</td></tr>';
+                } else {
+                    tbody.innerHTML = lista.map(p => `
+                        <tr>
+                            <td><strong>${p.nome}</strong></td>
+                            <td>${p.codigo}</td>
+                            <td>${formatNumber(p.tara, 3)}</td>
+                            <td>${formatCurrency(p.valorKg)}</td>
+                            <td style="text-align:center;">
+                                <div style="display:flex; gap:4px; justify-content:center;">
+                                    <button class="btn btn-secondary btn-sm btn-editar-produto" data-id="${p.id}" style="padding:4px 8px; font-size:0.7rem;">✏️</button>
+                                    <button class="btn btn-danger btn-sm btn-excluir-produto" data-id="${p.id}" style="padding:4px 8px; font-size:0.7rem;">🗑️</button>
+                                </div>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+                document.getElementById('totalProdutosInfo').textContent = state.products.length + ' produtos' + (filtro ? ' (filtrado)' : '');
+            }
+
+            // =============================================================
+            // 11. AUTOCOMPLETE
+            // =============================================================
+            function renderAutocomplete(query) {
+                const list = document.getElementById('autocompleteList');
+                const searchInput = document.getElementById('searchInput');
+                if (!query || query.trim().length === 0) {
+                    list.classList.remove('show');
+                    return;
+                }
+                const q = query.trim().toLowerCase();
+                const results = state.products.filter(p =>
+                    p.nome.toLowerCase().includes(q) ||
+                    String(p.codigo).includes(q)
+                );
+                if (results.length === 0) {
+                    list.innerHTML = `<div class="no-results">Nenhum produto</div>`;
+                    list.classList.add('show');
+                    return;
+                }
+                list.innerHTML = results.slice(0, 12).map(p => `
+                    <div class="autocomplete-item" data-id="${p.id}">
+                        <span class="name">${p.nome}</span>
+                        <span class="code">#${p.codigo}</span>
+                    </div>
+                `).join('');
+                list.classList.add('show');
+                list.querySelectorAll('.autocomplete-item').forEach(el => {
+                    el.addEventListener('click', function() {
+                        const id = this.dataset.id;
+                        selecionarProduto(id);
+                        list.classList.remove('show');
+                        searchInput.value = '';
+                    });
+                });
+            }
+
+            // =============================================================
+            // 12. SELECIONAR PRODUTO
+            // =============================================================
+            function selecionarProduto(id) {
+                const prod = getProduct(id);
+                if (!prod) return;
+                state.selectedProductId = id;
+                const card = document.getElementById('produtoSelecionadoCard');
+                card.style.display = 'block';
+                document.getElementById('selNome').textContent = prod.nome;
+                document.getElementById('selCodigo').textContent = prod.codigo;
+                document.getElementById('selTara').textContent = formatNumber(prod.tara, 3) + ' kg';
+                document.getElementById('selValorKg').textContent = formatCurrency(prod.valorKg);
+                document.getElementById('taraInput').value = formatNumber(prod.tara, 3);
+                document.getElementById('pesoBrutoInput').value = '';
+                document.getElementById('pesoBrutoInput').focus();
+                // Reset checkbox
+                document.getElementById('taraZeroCheck').checked = false;
+                calcularPesagem();
+                document.getElementById('autocompleteList').classList.remove('show');
+                document.getElementById('searchInput').value = '';
+            }
+
+            // =============================================================
+            // 13. CALCULAR PESAGEM (com TARA ZERO)
+            // =============================================================
+            function calcularPesagem() {
+                const prod = state.selectedProductId ? getProduct(state.selectedProductId) : null;
+                if (!prod) {
+                    document.getElementById('resultLiquido').textContent = '0,000';
+                    document.getElementById('resultTotal').textContent = 'R$ 0,00';
+                    return;
+                }
+                const taraZero = document.getElementById('taraZeroCheck').checked;
+                const tara = taraZero ? 0 : (prod.tara || 0);
+                const bruto = parseNumber(document.getElementById('pesoBrutoInput').value);
+                const liquido = Math.max(0, bruto - tara);
+                const valorTotal = liquido * (prod.valorKg || 0);
+                document.getElementById('resultLiquido').textContent = formatNumber(liquido, 3);
+                document.getElementById('resultTotal').textContent = formatCurrency(valorTotal);
+                // Atualizar campo tara visual
+                document.getElementById('taraInput').value = formatNumber(tara, 3);
+                document.getElementById('selTara').textContent = formatNumber(tara, 3) + ' kg' + (taraZero ? ' (Tara 0)' : '');
+            }
+
+            // =============================================================
+            // 14. REGISTRAR PESAGEM
+            // =============================================================
+            function registrarPesagem() {
+                const prod = state.selectedProductId ? getProduct(state.selectedProductId) : null;
+                if (!prod) {
+                    showToast('Selecione um produto.', 'warning');
+                    return;
+                }
+                const colaborador = document.getElementById('colaboradorInput').value.trim();
+                if (!colaborador) {
+                    showToast('Informe o colaborador.', 'warning');
+                    document.getElementById('colaboradorInput').focus();
+                    return;
+                }
+                const tipo = document.getElementById('tipoSelecionado').value;
+                const bruto = parseNumber(document.getElementById('pesoBrutoInput').value);
+                if (bruto <= 0) {
+                    showToast('Peso bruto inválido.', 'warning');
+                    document.getElementById('pesoBrutoInput').focus();
+                    return;
+                }
+                const taraZero = document.getElementById('taraZeroCheck').checked;
+                const tara = taraZero ? 0 : (prod.tara || 0);
+                const liquido = Math.max(0, bruto - tara);
+                const valorKg = prod.valorKg || 0;
+                const valorTotal = liquido * valorKg;
+
+                const record = addWeighing(prod.id, colaborador, tipo, tara, bruto, liquido, valorKg, valorTotal);
+                if (record) {
+                    showToast(`✅ ${prod.nome} - ${formatNumber(liquido,3)} kg`, 'success');
+                    document.getElementById('pesoBrutoInput').value = '';
+                    calcularPesagem();
+                    renderUltimasPesagens();
+                    if (document.getElementById('tabRelatorios').classList.contains('active')) {
+                        aplicarFiltros();
+                    }
+                } else {
+                    showToast('Erro ao registrar.', 'error');
+                }
+            }
+
+            // =============================================================
+            // 15. FILTROS
+            // =============================================================
+            function aplicarFiltros() {
+                const dataInicio = document.getElementById('filtroDataInicio').value;
+                const dataFim = document.getElementById('filtroDataFim').value;
+                const produto = document.getElementById('filtroProduto').value;
+                const colaborador = document.getElementById('filtroColaborador').value;
+                const tipo = document.getElementById('filtroTipo').value;
+                const filters = {};
+                if (dataInicio) filters.dataInicio = dataInicio;
+                if (dataFim) filters.dataFim = dataFim;
+                if (produto) filters.productId = produto;
+                if (colaborador) filters.colaborador = colaborador;
+                if (tipo) filters.tipo = tipo;
+                renderRelatorios(filters);
+            }
+
+            function limparFiltros() {
+                document.getElementById('filtroDataInicio').value = '';
+                document.getElementById('filtroDataFim').value = '';
+                document.getElementById('filtroProduto').value = '';
+                document.getElementById('filtroColaborador').value = '';
+                document.getElementById('filtroTipo').value = '';
+                aplicarFiltros();
+            }
+
+            // =============================================================
+            // 16. POPULAR FILTROS
+            // =============================================================
+            function popularFiltros() {
+                const selProd = document.getElementById('filtroProduto');
+                const currentVal = selProd.value;
+                selProd.innerHTML = '<option value="">Todos</option>';
+                state.products.forEach(p => {
+                    selProd.innerHTML += `<option value="${p.id}">${p.nome} (${p.codigo})</option>`;
+                });
+                if (currentVal) selProd.value = currentVal;
+
+                const selColab = document.getElementById('filtroColaborador');
+                const currentColab = selColab.value;
+                const colaboradores = [...new Set(state.weighings.map(w => w.colaborador))].filter(Boolean).sort();
+                selColab.innerHTML = '<option value="">Todos</option>';
+                colaboradores.forEach(c => {
+                    selColab.innerHTML += `<option value="${c}">${c}</option>`;
+                });
+                if (currentColab) selColab.value = currentColab;
+
+                if (!document.getElementById('filtroDataInicio').value) {
+                    const hoje = getToday();
+                    const mesPassado = new Date();
+                    mesPassado.setMonth(mesPassado.getMonth() - 1);
+                    document.getElementById('filtroDataInicio').value = mesPassado.toISOString().slice(0, 10);
+                    document.getElementById('filtroDataFim').value = hoje;
+                }
+            }
+
+            // =============================================================
+            // 17. EXPORTAÇÕES (adaptadas para o novo modelo)
+            // =============================================================
+            function getDadosParaExportar() {
+                const dataInicio = document.getElementById('filtroDataInicio').value;
+                const dataFim = document.getElementById('filtroDataFim').value;
+                const produto = document.getElementById('filtroProduto').value;
+                const colaborador = document.getElementById('filtroColaborador').value;
+                const tipo = document.getElementById('filtroTipo').value;
+                const filters = {};
+                if (dataInicio) filters.dataInicio = dataInicio;
+                if (dataFim) filters.dataFim = dataFim;
+                if (produto) filters.productId = produto;
+                if (colaborador) filters.colaborador = colaborador;
+                if (tipo) filters.tipo = tipo;
+                return getWeighings(filters);
+            }
+
+            function exportarPDF() {
+                const dados = getDadosParaExportar();
+                if (dados.length === 0) {
+                    showToast('Nenhum dado para exportar.', 'warning');
+                    return;
+                }
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF('landscape', 'mm', 'a4');
+                const pageWidth = doc.internal.pageSize.getWidth();
+                doc.setFontSize(14);
+                doc.text('Relatório de Produção - Padaria', pageWidth / 2, 18, { align: 'center' });
+                doc.setFontSize(9);
+                const periodo = document.getElementById('filtroDataInicio').value + ' até ' + document.getElementById(
+                'filtroDataFim').value;
+                doc.text('Período: ' + periodo, 14, 26);
+                doc.text('Gerado em: ' + formatDate(getNowISO()), 14, 32);
+
+                const rows = dados.map(w => [
+                    formatDate(w.dataHora),
+                    w.productName + ' (' + w.productCode + ')',
+                    w.colaborador,
+                    w.tipo,
+                    formatNumber(w.pesoLiquido, 3),
+                    formatCurrency(w.valorTotal),
+                ]);
+
+                doc.autoTable({
+                    head: [
+                        ['Data/Hora', 'Produto', 'Colaborador', 'Tipo', 'Peso Líq. (kg)', 'Valor Total']
+                    ],
+                    body: rows,
+                    startY: 38,
+                    styles: { fontSize: 7 },
+                    headStyles: { fillColor: [123, 63, 0] },
+                    columnStyles: {
+                        0: { cellWidth: 30 },
+                        1: { cellWidth: 45 },
+                        2: { cellWidth: 30 },
+                        3: { cellWidth: 20 },
+                        4: { cellWidth: 25 },
+                        5: { cellWidth: 25 },
+                    },
+                });
+                doc.save('relatorio_pesagens.pdf');
+                showToast('PDF exportado!', 'success');
+            }
+
+            function exportarXLSX() {
+                const dados = getDadosParaExportar();
+                if (dados.length === 0) {
+                    showToast('Nenhum dado.', 'warning');
+                    return;
+                }
+                const data = dados.map(w => ({
+                    'Data/Hora': formatDate(w.dataHora),
+                    'Produto': w.productName,
+                    'Código': w.productCode,
+                    'Colaborador': w.colaborador,
+                    'Tipo': w.tipo,
+                    'Peso Líquido (kg)': Number(w.pesoLiquido).toFixed(3),
+                    'Valor Total (R$)': Number(w.valorTotal).toFixed(2),
+                }));
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.json_to_sheet(data);
+                XLSX.utils.book_append_sheet(wb, ws, 'Pesagens');
+                XLSX.writeFile(wb, 'relatorio_pesagens.xlsx');
+                showToast('XLSX exportado!', 'success');
+            }
+
+            function exportarPNG() {
+                const container = document.getElementById('relatorioProdutosContainer');
+                if (!container || container.children.length === 0 || container.querySelector('.empty-state')) {
+                    showToast('Nenhum dado para exportar.', 'warning');
+                    return;
+                }
+                const wrapper = document.createElement('div');
+                wrapper.style.padding = '16px';
+                wrapper.style.background = '#fff';
+                wrapper.style.fontFamily = 'Segoe UI, sans-serif';
+                wrapper.style.width = '600px';
+                const title = document.createElement('h2');
+                title.textContent = 'Relatório de Produção';
+                title.style.color = '#7B3F00';
+                wrapper.appendChild(title);
+                const periodo = document.createElement('p');
+                periodo.textContent = 'Período: ' + document.getElementById('filtroDataInicio').value + ' até ' + document
+                    .getElementById('filtroDataFim').value;
+                wrapper.appendChild(periodo);
+                const clone = container.cloneNode(true);
+                wrapper.appendChild(clone);
+                document.body.appendChild(wrapper);
+                html2canvas(wrapper, { scale: 2, backgroundColor: '#ffffff', logging: false }).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = 'relatorio_producao.png';
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    document.body.removeChild(wrapper);
+                    showToast('PNG exportado!', 'success');
+                }).catch(() => {
+                    document.body.removeChild(wrapper);
+                    showToast('Erro PNG.', 'error');
+                });
+            }
+
+            // =============================================================
+            // 18. TOAST
+            // =============================================================
+            function showToast(message, type = 'info') {
+                const container = document.getElementById('toastContainer');
+                const toast = document.createElement('div');
+                toast.className = 'toast ' + type;
+                toast.textContent = message;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateY(20px)';
+                    toast.style.transition = '0.3s ease';
+                    setTimeout(() => { if (toast.parentNode) toast.remove(); }, 350);
+                }, 3500);
+            }
+
+            // =============================================================
+            // 19. NAVEGAÇÃO BOTTOM + TABS
+            // =============================================================
+            function initNavigation() {
+                const navItems = document.querySelectorAll('.bottom-nav .nav-item');
+                const contents = {
+                    tabPesagem: document.getElementById('tabPesagem'),
+                    tabRelatorios: document.getElementById('tabRelatorios'),
+                    tabConfiguracoes: document.getElementById('tabConfiguracoes'),
+                };
+
+                navItems.forEach(item => {
+                    item.addEventListener('click', function() {
+                        navItems.forEach(b => b.classList.remove('active'));
+                        this.classList.add('active');
+                        const tabId = this.dataset.tab;
+                        Object.keys(contents).forEach(key => {
+                            contents[key].classList.toggle('active', key === tabId);
+                        });
+                        if (tabId === 'tabRelatorios') {
+                            popularFiltros();
+                            aplicarFiltros();
+                        }
+                        if (tabId === 'tabConfiguracoes') {
+                            renderProdutos(document.getElementById('buscaProdutoConfig').value);
+                        }
+                        if (tabId === 'tabPesagem') {
+                            renderUltimasPesagens();
+                        }
+                    });
+                });
+            }
+
+            // =============================================================
+            // 20. MODAL
+            // =============================================================
+            function openModal(produto = null) {
+                const modal = document.getElementById('modalProduto');
+                document.getElementById('formProduto').reset();
+                document.getElementById('produtoEditId').value = '';
+                if (produto) {
+                    document.getElementById('modalProdutoTitle').textContent = '✏️ Editar Produto';
+                    document.getElementById('prodNome').value = produto.nome;
+                    document.getElementById('prodCodigo').value = produto.codigo;
+                    document.getElementById('prodTara').value = produto.tara;
+                    document.getElementById('prodValorKg').value = produto.valorKg;
+                    document.getElementById('produtoEditId').value = produto.id;
+                } else {
+                    document.getElementById('modalProdutoTitle').textContent = '➕ Cadastrar Produto';
+                }
+                modal.classList.add('show');
+            }
+
+            function closeModal() {
+                document.getElementById('modalProduto').classList.remove('show');
+                document.getElementById('formProduto').reset();
+                document.getElementById('produtoEditId').value = '';
+            }
+
+            function handleSubmitProduto(e) {
+                e.preventDefault();
+                const nome = document.getElementById('prodNome').value.trim();
+                const codigo = document.getElementById('prodCodigo').value;
+                const tara = document.getElementById('prodTara').value;
+                const valorKg = document.getElementById('prodValorKg').value;
+                const editId = document.getElementById('produtoEditId').value;
+                if (!nome || !codigo || tara === '' || valorKg === '') {
+                    showToast('Preencha todos os campos.', 'warning');
+                    return;
+                }
+                const codigoNum = Number(codigo);
+                const taraNum = Number(tara);
+                const valorNum = Number(valorKg);
+                if (isNaN(codigoNum) || codigoNum < 0 || isNaN(taraNum) || taraNum < 0 || isNaN(valorNum) || valorNum < 0) {
+                    showToast('Valores inválidos.', 'warning');
+                    return;
+                }
+                if (editId) {
+                    const updated = updateProduct(editId, nome, codigoNum, taraNum, valorNum);
+                    if (updated) {
+                        showToast('✅ Produto atualizado!', 'success');
+                        closeModal();
+                        renderProdutos(document.getElementById('buscaProdutoConfig').value);
+                        popularFiltros();
+                        if (state.selectedProductId === editId) selecionarProduto(editId);
+                    } else {
+                        showToast('Erro ao atualizar.', 'error');
+                    }
+                } else {
+                    const existing = state.products.filter(p => p.codigo === codigoNum);
+                    if (existing.length > 0) {
+                        if (!confirm(`Já existe produto com código ${codigoNum}. Continuar?`)) return;
+                    }
+                    const novo = addProduct(nome, codigoNum, taraNum, valorNum);
+                    if (novo) {
+                        showToast('✅ Produto cadastrado!', 'success');
+                        closeModal();
+                        renderProdutos(document.getElementById('buscaProdutoConfig').value);
+                        popularFiltros();
+                    } else {
+                        showToast('Erro ao cadastrar.', 'error');
+                    }
+                }
+            }
+
+            // =============================================================
+            // 21. INICIALIZAÇÃO
+            // =============================================================
+            function init() {
+                loadFromStorage();
+                renderUltimasPesagens();
+                renderProdutos('');
+                popularFiltros();
+                initNavigation();
+
+                // Pesagem
+                const searchInput = document.getElementById('searchInput');
+                const debouncedSearch = debounce((q) => renderAutocomplete(q), 250);
+                searchInput.addEventListener('input', function() { debouncedSearch(this.value); });
+                searchInput.addEventListener('blur', function() {
+                    setTimeout(() => document.getElementById('autocompleteList').classList.remove('show'), 200);
+                });
+                searchInput.addEventListener('focus', function() {
+                    if (this.value.trim().length > 0) renderAutocomplete(this.value);
+                });
+
+                document.querySelectorAll('.tipo-option').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        document.querySelectorAll('.tipo-option').forEach(b => {
+                            b.className = 'tipo-option';
+                            b.style.borderColor = '#ccc';
+                            b.style.background = '#fff';
+                        });
+                        this.className = 'tipo-option active-' + this.dataset.tipo.toLowerCase();
+                        this.style.borderColor = '#7B3F00';
+                        this.style.background = '#F5DEB3';
+                        document.getElementById('tipoSelecionado').value = this.dataset.tipo;
+                    });
+                });
+                // Ativar primeiro estilo
+                document.querySelector('.tipo-option.active-producao').style.borderColor = '#7B3F00';
+                document.querySelector('.tipo-option.active-producao').style.background = '#F5DEB3';
+
+                document.getElementById('pesoBrutoInput').addEventListener('input', calcularPesagem);
+                document.getElementById('taraZeroCheck').addEventListener('change', calcularPesagem);
+                document.getElementById('btnRegistrarPesagem').addEventListener('click', registrarPesagem);
+                document.getElementById('pesoBrutoInput').addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') { e.preventDefault();
+                        registrarPesagem(); }
+                });
+                document.getElementById('colaboradorInput').addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') document.getElementById('pesoBrutoInput').focus();
+                });
+
+                // Relatórios
+                document.getElementById('btnAplicarFiltros').addEventListener('click', aplicarFiltros);
+                document.getElementById('btnLimparFiltros').addEventListener('click', limparFiltros);
+                document.getElementById('btnExportPDF').addEventListener('click', exportarPDF);
+                document.getElementById('btnExportXLSX').addEventListener('click', exportarXLSX);
+                document.getElementById('btnExportPNG').addEventListener('click', exportarPNG);
+                document.querySelectorAll('#tabRelatorios .form-control').forEach(el => {
+                    el.addEventListener('keydown', function(e) {
+                        if (e.key === 'Enter') { e.preventDefault();
+                            aplicarFiltros(); }
+                    });
+                });
+
+                // Configurações
+                document.getElementById('buscaProdutoConfig').addEventListener('input', function() {
+                    renderProdutos(this.value);
+                });
+                document.getElementById('btnAbrirModalProduto').addEventListener('click', () => openModal(null));
+                document.getElementById('tabelaProdutosBody').addEventListener('click', function(e) {
+                    const btn = e.target.closest('.btn-editar-produto');
+                    if (btn) {
+                        const prod = getProduct(btn.dataset.id);
+                        if (prod) openModal(prod);
+                    }
+                });
+                document.getElementById('tabelaProdutosBody').addEventListener('click', function(e) {
+                    const btn = e.target.closest('.btn-excluir-produto');
+                    if (btn) {
+                        const id = btn.dataset.id;
+                        const prod = getProduct(id);
+                        if (!prod) return;
+                        if (confirm(`Excluir "${prod.nome}"?`)) {
+                            const hasWeighings = state.weighings.some(w => w.productId === id);
+                            if (hasWeighings && !confirm('Este produto tem pesagens. Excluir também o histórico?')) return;
+                            if (hasWeighings) {
+                                state.weighings = state.weighings.filter(w => w.productId !== id);
+                                saveWeighings();
+                            }
+                            deleteProduct(id);
+                            renderProdutos(document.getElementById('buscaProdutoConfig').value);
+                            popularFiltros();
+                            renderUltimasPesagens();
+                            if (state.selectedProductId === id) {
+                                state.selectedProductId = null;
+                                document.getElementById('produtoSelecionadoCard').style.display = 'none';
+                            }
+                            showToast('Produto excluído.', 'success');
+                        }
+                    }
+                });
+
+                // Modal
+                document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+                document.getElementById('btnCancelarModal').addEventListener('click', closeModal);
+                document.getElementById('modalProduto').addEventListener('click', function(e) {
+                    if (e.target === this) closeModal();
+                });
+                document.getElementById('formProduto').addEventListener('submit', handleSubmitProduto);
+
+                // Atualizar relatórios
+                setTimeout(() => aplicarFiltros(), 400);
+
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape' && document.getElementById('modalProduto').classList.contains('show')) {
+                        closeModal();
+                    }
+                });
+
+                console.log('🍞 Sistema atualizado com sucesso!');
+                console.log(`📦 ${state.products.length} produtos, 📋 ${state.weighings.length} registros.`);
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+
+        })();
+    </script>
+</body>
+</html>
